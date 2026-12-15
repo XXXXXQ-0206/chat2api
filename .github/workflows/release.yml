@@ -35,7 +35,7 @@ jobs:
             extension: tar.gz
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
       - name: Publish Console Host
@@ -52,7 +52,7 @@ jobs:
       - name: Archive Unix host
         if: runner.os != 'Windows'
         run: tar -czf artifacts/chat2api-${{ matrix.rid }}.tar.gz -C artifacts chat2api-${{ matrix.rid }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: chat2api-${{ matrix.rid }}
           path: artifacts/chat2api-${{ matrix.rid }}.${{ matrix.extension }}
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
