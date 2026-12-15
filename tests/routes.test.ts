@@ -84,6 +84,37 @@ describe("routes", () => {
     expect(response.body).toContain("data: [DONE]");
   });
 
+  it.each(["please call_tool", "hello"])("streams a buffered completion with tools for %s", async (content) => {
+    const model = "deepseek-chat2api-expert";
+    const response = await bundle.app.inject({
+      method: "POST",
+      url: "/v1/chat/completions",
+      payload: {
+        model,
+        stream: true,
+        messages: [{ role: "user", content }],
+        tools: [{ type: "function", function: { name: "lookup", parameters: { type: "object" } } }]
+      }
+    });
+
+    expect(response.statusCode).toBe(200);
+    const events = response.body.trim().split("\n\n");
+    expect(events.pop()).toBe("data: [DONE]");
+    const chunks = events.map((event) => JSON.parse(event.slice("data: ".length)));
+    expect(chunks.every((chunk) => chunk.model === model && chunk.id === chunks[0].id)).toBe(true);
+    const choices = chunks.map((chunk) => chunk.choices[0]);
+    expect(choices[0].delta.role).toBe("assistant");
+    if (content === "please call_tool") {
+      expect(choices[1].delta.tool_calls).toMatchObject([
+        { index: 0, type: "function", function: { name: "lookup", arguments: expect.any(String) } }
+      ]);
+      expect(choices.at(-1).finish_reason).toBe("tool_calls");
+    } else {
+      expect(choices[1].delta.content).toBe("mock:expert:hello");
+      expect(choices.at(-1).finish_reason).toBe("stop");
+    }
+  });
+
   it("forwards provider stream deltas for Anthropic and Responses", async () => {
     const anthropic = await bundle.app.inject({
       method: "POST",

@@ -53,12 +53,14 @@ export async function createServer(config: Chat2ApiConfig = loadConfig()): Promi
 
   app.setErrorHandler((error, request, reply) => {
     const appError = error instanceof AppError ? error : undefined;
-    const statusCode = appError?.statusCode ?? ("statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 500);
+    const statusCode = error && typeof error === "object" && "statusCode" in error && typeof error.statusCode === "number"
+      ? error.statusCode
+      : 500;
     const code = appError?.code ?? (statusCode === 500 ? "internal_error" : "request_error");
     logger.error({ code, statusCode, path: request.url, error: toErrorMessage(error) }, "request failed");
     reply.status(statusCode).send({
       error: {
-        message: appError?.message ?? error.message,
+        message: error instanceof Error ? error.message : "Internal server error",
         type: code,
         code,
         details: appError?.details
