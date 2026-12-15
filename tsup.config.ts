@@ -6,7 +6,6 @@ export default defineConfig({
   target: "node20",
   sourcemap: true,
   clean: true,
-  dts: true,
   splitting: false,
   banner: {
     js: "#!/usr/bin/env node"

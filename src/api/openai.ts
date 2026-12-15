@@ -1,8 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { ApiContext } from "./common.js";
 import { applyContextLimit, assertStreamingProviderAvailable, booleanControl, modelForMode, parseContent, prepareWebSearchRequest, resolveFiles, resolveMode } from "./common.js";
-import type { ProviderRequest, ToolCall, UnifiedMessage } from "../types.js";
-import type { ChatProvider } from "../provider/provider.js";
+import type { ProviderRequest, ProviderResponse, UnifiedMessage } from "../types.js";
 import { PUBLIC_MODE_CAPABILITIES } from "../types.js";
 import { id } from "../utils/ids.js";
 import { endSse, prepareSse, writeData } from "../utils/sse.js";
@@ -23,12 +22,12 @@ export function registerOpenAiRoutes(app: FastifyInstance, context: ApiContext):
     const providerRequest = await openAiToProviderRequest(body, context);
     if (body.stream === true && !providerRequest.tools?.length) {
       assertStreamingProviderAvailable(context);
-      await streamOpenAi(reply, context.provider, providerRequest);
+      await streamOpenAi(reply, providerRequest.model, context.provider.stream(providerRequest));
       return reply;
     }
     const result = await context.provider.complete(providerRequest);
     if (body.stream === true) {
-      streamOpenAi(reply, result.model, result.content, result.toolCalls);
+      await streamOpenAi(reply, result.model, result);
       return reply;
     }
     return {
@@ -68,7 +67,7 @@ async function openAiToProviderRequest(body: Record<string, unknown>, context: A
     const parsed = parseContent(message.content);
     fileIds.push(...parsed.fileIds);
     hasImage ||= parsed.hasImage;
-    const role = String(message.role ?? "user") as UnifiedMessage["role"];
+    const role = String(message.role ?? "user") as UnifiedMessage["role"] | "function";
     if (role === "assistant" && Array.isArray(message.tool_calls)) {
       messages.push({
         role,
@@ -107,27 +106,30 @@ async function openAiToProviderRequest(body: Record<string, unknown>, context: A
   return applyContextLimit(context, request);
 }
 
-async function streamOpenAi(reply: FastifyReply, provider: ChatProvider, request: ProviderRequest): Promise<void> {
-  const chunkId = id("chatcmpl");
-  prepareSse(reply);
-  writeData(reply, {
-    id: chunkId,
+async function streamOpenAi(reply: FastifyReply, model: string, output: AsyncIterable<string> | ProviderResponse): Promise<void> {
+  const chunk = {
+    id: id("chatcmpl"),
     object: "chat.completion.chunk",
     created: Math.floor(Date.now() / 1000),
-    model: request.model,
-    choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }]
-  });
+    model
+  };
+  const send = (delta: Record<string, unknown>, finish_reason: "stop" | "tool_calls" | null = null) => {
+    writeData(reply, { ...chunk, choices: [{ index: 0, delta, finish_reason }] });
+  };
+  prepareSse(reply);
+  send({ role: "assistant" });
 
+  let finishReason: "stop" | "tool_calls" = "stop";
   try {
-    for await (const delta of provider.stream(request)) {
-      if (!delta) continue;
-      writeData(reply, {
-        id: chunkId,
-        object: "chat.completion.chunk",
-        created: Math.floor(Date.now() / 1000),
-        model: request.model,
-        choices: [{ index: 0, delta: { content: delta }, finish_reason: null }]
-      });
+    if (Symbol.asyncIterator in output) {
+      for await (const content of output) {
+        if (content) send({ content });
+      }
+    } else if (output.toolCalls?.length) {
+      send({ tool_calls: output.toolCalls.map((call, index) => ({ ...call, index })) });
+      finishReason = "tool_calls";
+    } else if (output.content) {
+      send({ content: output.content });
     }
   } catch (error) {
     writeData(reply, {
@@ -141,13 +143,7 @@ async function streamOpenAi(reply: FastifyReply, provider: ChatProvider, request
     return;
   }
 
-  writeData(reply, {
-    id: chunkId,
-    object: "chat.completion.chunk",
-    created: Math.floor(Date.now() / 1000),
-    model: request.model,
-    choices: [{ index: 0, delta: {}, finish_reason: "stop" }]
-  });
+  send({}, finishReason);
   writeData(reply, "[DONE]");
   endSse(reply);
 }

@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "dev": "tsx src/index.ts serve",
-    "build": "tsup",
+    "build": "tsc --noEmit && tsup && tsc -p tsconfig.build.json",
     "start": "node dist/index.js serve",
     "login": "tsx src/index.ts login",
     "probe": "tsx src/index.ts probe-context",
@@ -65,7 +65,7 @@
     "@types/node": "^26.1.1",
     "tsup": "^8.3.5",
     "tsx": "^4.23.1",
-    "typescript": "^5.7.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   }
 }

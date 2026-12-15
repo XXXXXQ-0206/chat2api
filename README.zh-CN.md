@@ -17,6 +17,7 @@ chat2api 始终由用户自行完成浏览器登录，将标准 API 请求转换
 ## 功能
 
 - OpenAI 兼容的 `POST /v1/chat/completions`，支持 JSON 与 SSE 流式响应。
+  请求包含工具时，服务会先收集完整结果，再通过 SSE 返回带索引的工具调用或文本。
 - Anthropic 兼容的 `POST /v1/messages` 与 Responses 兼容的 `POST /v1/responses`。
 - 用户手动完成浏览器登录，项目不采集账号密码。
 - 默认 `expert` 模式，文件或图片使用 `vision`，并可显式控制 `thinking`。

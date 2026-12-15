@@ -17,6 +17,7 @@ Per-route rate limits protect browser session management, file uploads, and cont
 ## Features
 
 - OpenAI-compatible `POST /v1/chat/completions`, including JSON and SSE streaming.
+  Requests with tools buffer the result before sending SSE chunks with either indexed tool calls or text.
 - Anthropic-compatible `POST /v1/messages` and Responses-compatible `POST /v1/responses`.
 - Manual browser login and local session handling without collecting account passwords.
 - `expert` mode by default, `vision` mode for file or image inputs, and explicit `thinking` control.
