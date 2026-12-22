@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Chat2Api.Core\Chat2Api.Core.csproj" />
-    <PackageReference Include="Microsoft.Playwright" Version="1.66.0" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
